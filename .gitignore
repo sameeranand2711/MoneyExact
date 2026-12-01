@@ -1,0 +1,10 @@
+bin/
+obj/
+[Bb]uild/
+packages/
+*.nupkg
+*.snupkg
+*.user
+*.suo
+.vs/
+TestResults/
