@@ -17,5 +17,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MoneyExact\MoneyExact.csproj" />
+  </ItemGroup>
 
 </Project>
