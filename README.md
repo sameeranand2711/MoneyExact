@@ -1,109 +1,135 @@
 # MoneyExact
 
-MoneyExact is a pure computational .NET 10 library for exact monetary values, currencies, rounding,
-allocation, exchange-rate conversion, parsing, formatting and canonical JSON serialization.
+MoneyExact is a .NET 10 library for exact monetary values, currencies, arithmetic, allocation,
+conversion, parsing, formatting and canonical JSON serialization.
 
-## Install
+## Package selection
 
-Reference the locally generated package:
+All packages are versioned together. Choose only the components you need:
+
+| Package | Contents |
+| --- | --- |
+| `MoneyExact.Core` | Monetary types, currencies, ISO data, arithmetic, rounding, allocation, conversion, parsing and formatting. No external runtime package dependencies. |
+| `MoneyExact.Serialization.Json` | `System.Text.Json` converter; depends on Core. |
+| `MoneyExact.DependencyInjection` | Microsoft DI integration; depends on Core, JSON and `Microsoft.Extensions.DependencyInjection.Abstractions`. |
+| `MoneyExact` | Aggregate package with all three components and compatibility type forwarders. |
 
 ```xml
-<PackageReference Include="MoneyExact" Version="0.1.0" />
+<PackageReference Include="MoneyExact" Version="0.2.0" />
 ```
 
-## Currency and money
+For applications that do not use dependency injection or JSON, reference only
+`MoneyExact.Core` (`Version="0.2.0"`). All runtime projects target `net10.0`.
+
+## Money and currencies
 
 ```csharp
 var registry = CurrencyRegistry.Create();
 var usd = registry.Resolve("USD");
 var amount = Money.FromMinorUnits(12345, usd);
 Console.WriteLine(amount.ToMajorUnitString()); // 123.45
+```
 
+`IsoCurrencies.All` contains ISO entries with a defined minor-unit precision. Entries whose ISO
+precision is `N.A.` are exposed as `IsoCurrencies.Unsupported` and cannot be registered as money.
+For a custom or synthetic currency:
+
+```csharp
+var id = CurrencyId.Parse("CUSTOM:EXAMPLE:POINT");
+var definition = new CurrencyDefinition(id, "POINT", "Example Point", precision: 2);
+var customRegistry = CurrencyRegistry.Create(definition);
+```
+
+Currency identity includes its canonical identifier, denomination version and precision.
+
+## Dependency injection
+
+`AddMoneyExact` registers the standard ISO currency snapshot, allocator, converter and
+registry-aware JSON converter as singletons:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using MoneyExact;
+
+var services = new ServiceCollection();
+services.AddMoneyExact(options =>
+{
+    options.AddCurrency(new CurrencyDefinition(
+        CurrencyId.Parse("CUSTOM:EXAMPLE:POINT"), "POINT", "Example Point", 2));
+    options.AddAllocationStrategy(new ExampleAllocationStrategy());
+});
+```
+
+Use an existing immutable registry instead of constructing one from the ISO/custom definitions:
+
+```csharp
+var existingRegistry = CurrencyRegistry.Create();
+services.AddMoneyExact(options => options.UseRegistry(existingRegistry));
+```
+
+The extension registers `CurrencyRegistry`, `IMoneyAllocator`, `IMoneyConverter`,
+`MoneyJsonConverter` and each configured `IAllocationStrategy`. Inject them through constructors:
+
+```csharp
+public sealed class InvoiceCalculator(IMoneyAllocator allocator, IMoneyConverter converter)
+{
+    public IReadOnlyList<Money> Split(Money total) => allocator.AllocateEqual(total, 3);
+}
+```
+
+Services are singleton and safe to share; consumer allocation strategies must also be thread-safe
+and deterministic. `TryAdd` registration allows consumer-provided service implementations to
+replace defaults. Repeating an equivalent `AddMoneyExact` configuration is idempotent; a conflicting
+configuration throws `InvalidOperationException`. Reusing an explicitly supplied registry requires
+the same registry instance for an equivalent repeat.
+
+Register the injected converter with `System.Text.Json`:
+
+```csharp
+var provider = services.BuildServiceProvider();
+var jsonOptions = new System.Text.Json.JsonSerializerOptions();
+jsonOptions.Converters.Add(provider.GetRequiredService<MoneyJsonConverter>());
+```
+
+The canonical representation keeps `minorUnits` as an invariant JSON string. Existing direct
+construction and non-DI APIs remain available.
+
+## Arithmetic, rounding and conversion
+
+```csharp
 var parsed = Money.ParseMajor("123.45", usd);
-var inr = registry.Resolve("INR");
-```
-
-Use `CurrencyId.Parse("CUSTOM:EXAMPLE:POINT")` and `CurrencyDefinition` for custom currencies.
-Synthetic identifiers use `SYNTHETIC:`. Currency identity includes the identifier, denomination
-version and precision, and remains compatible across independent registry snapshots.
-
-`IsoCurrencies.All` contains current ISO entries with a defined minor-unit precision.
-Entries whose ISO precision is `N.A.` are exposed through `IsoCurrencies.Unsupported` and are not
-registered for monetary construction.
-
-## Arithmetic
-
-```csharp
 var total = MoneyMath.Add(amount, parsed);
-var percent = MoneyMath.Percentage(amount, 10m);
-var sum = MoneyMath.Sum(new[] { amount, parsed });
-```
+var rounded = MoneyRounding.Round(total, 0, RoundingMode.NearestMidpointAwayFromZero);
 
-Different currencies or denomination versions are rejected for arithmetic and ordering.
-All arithmetic is checked and never uses binary floating-point values.
-
-## Rounding and allocation
-
-```csharp
-var rounded = MoneyRounding.Round(amount, 0, RoundingMode.NearestMidpointAwayFromZero);
-var equal = MoneyAllocator.Equal(amount, 3);
-var weighted = MoneyAllocator.Weighted(amount, new[] { 1m, 2m, 1m });
-var percentage = MoneyAllocator.Percentage(amount, new[] { 50m, 50m });
-```
-
-Use `RoundingMode.Exact` by default. Exact mode rejects fractional minor-unit results.
-
-## Currency conversion
-
-```csharp
-var rate = ExchangeRate.FromDecimal(83.25m, usd, inr, "INR-USD-001");
+var inr = registry.Resolve("INR");
+var rate = ExchangeRate.FromDecimal(83.25m, usd, inr, "USD-INR-001");
 var converted = new MoneyConverter().Convert(amount, rate);
 ```
 
-Rates are exact positive rationals. Conversion never fetches or triangulates exchange rates.
+Minor units use `Int128`; intermediate exact calculations use `BigInteger` when needed. No
+authoritative arithmetic uses binary floating point. Arithmetic rejects mismatched currency
+identities rather than converting implicitly.
 
-## JSON
-
-```csharp
-var options = new JsonSerializerOptions();
-options.Converters.Add(new MoneyJsonConverter(registry));
-var json = JsonSerializer.Serialize(parsed, options);
-var restored = JsonSerializer.Deserialize<Money>(json, options);
-```
-
-The converter requires the canonical properties `currency`, `denominationVersion`, `precision`
-and string-valued `minorUnits`.
-
-## Formatting
+## Parsing and formatting
 
 ```csharp
-var formatter = new MoneyFormatter();
-Console.WriteLine(formatter.Format(amount, CultureInfo.GetCultureInfo("de-DE"),
-    MoneyDisplay.CurrencyCode));
+var parsed = Money.ParseMajor("123.45", usd);
+var display = new MoneyFormatter().Format(
+    parsed, CultureInfo.GetCultureInfo("de-DE"), MoneyDisplay.CurrencyCode);
 ```
 
-Formatting is culture-aware. Authoritative parsing and JSON serialization remain culture-independent.
+Authoritative parsing is culture-independent; display formatting is culture-aware.
 
-## Range and failures
+## Compatibility
 
-Minor units use `Int128`, with precision from 0 through 18 decimal places. Overflow throws
-`OverflowException`; division by zero throws `DivideByZeroException`; currency mismatch throws
-`CurrencyMismatchException`; malformed input throws `FormatException`; malformed JSON throws
-`JsonException`.
+The modular assemblies preserve the `MoneyExact` namespace. The aggregate `MoneyExact` assembly
+forwards the existing public types to Core and JSON assemblies for binary compatibility; consumers
+of individual component packages should reference the corresponding package directly.
 
-Registry snapshots and monetary values are immutable. Consumer allocation strategies are
-responsible for their own thread safety and determinism.
-
-## Non-goals
-
-MoneyExact does not provide accounting ledgers, payments, tax or fee policies, exchange-rate feeds,
-databases, services, UI frameworks or asynchronous wrappers.
-
-## Build
+## Build and test
 
 ```powershell
 dotnet restore
 dotnet build --configuration Release
 dotnet test --configuration Release
-dotnet pack --configuration Release
 ```

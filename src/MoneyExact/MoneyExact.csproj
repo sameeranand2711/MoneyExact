@@ -1,14 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PackageId>MoneyExact</PackageId>
-    <Version>0.1.1</Version>
     <Authors>Sameer Anand</Authors>
-    <Description>Exact, deterministic monetary representation and computation for .NET.</Description>
+    <Description>Aggregate package for exact monetary computation, JSON serialization and dependency injection.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
     <IncludeSymbols>true</IncludeSymbols>
@@ -18,8 +13,8 @@
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Currencies\Data\list-one.xml"
-                      LogicalName="MoneyExact.Currencies.Data.list-one.xml" />
+    <ProjectReference Include="..\MoneyExact.Core\MoneyExact.Core.csproj" />
+    <ProjectReference Include="..\MoneyExact.Serialization.Json\MoneyExact.Serialization.Json.csproj" />
+    <ProjectReference Include="..\MoneyExact.DependencyInjection\MoneyExact.DependencyInjection.csproj" />
   </ItemGroup>
-
 </Project>

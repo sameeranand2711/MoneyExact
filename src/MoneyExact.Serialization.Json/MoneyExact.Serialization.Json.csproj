@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>MoneyExact.Serialization.Json</AssemblyName>
+    <RootNamespace>MoneyExact</RootNamespace>
+    <PackageId>MoneyExact.Serialization.Json</PackageId>
+    <Authors>Sameer Anand</Authors>
+    <Description>System.Text.Json integration for MoneyExact.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <ProjectReference Include="..\MoneyExact.Core\MoneyExact.Core.csproj" />
+  </ItemGroup>
+</Project>

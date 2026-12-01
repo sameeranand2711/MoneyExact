@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>MoneyExact.DependencyInjection</AssemblyName>
+    <RootNamespace>MoneyExact</RootNamespace>
+    <PackageId>MoneyExact.DependencyInjection</PackageId>
+    <Authors>Sameer Anand</Authors>
+    <Description>Microsoft.Extensions.DependencyInjection integration for MoneyExact.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <ProjectReference Include="..\MoneyExact.Core\MoneyExact.Core.csproj" />
+    <ProjectReference Include="..\MoneyExact.Serialization.Json\MoneyExact.Serialization.Json.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+</Project>

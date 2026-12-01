@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/MoneyExact.Core/MoneyExact.Core.csproj" />
+    <Project Path="src/MoneyExact.DependencyInjection/MoneyExact.DependencyInjection.csproj" />
+    <Project Path="src/MoneyExact.Serialization.Json/MoneyExact.Serialization.Json.csproj" />
     <Project Path="src/MoneyExact/MoneyExact.csproj" />
   </Folder>
   <Folder Name="/tests/">
