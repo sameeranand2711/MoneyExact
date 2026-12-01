@@ -27,6 +27,10 @@ Use `CurrencyId.Parse("CUSTOM:EXAMPLE:POINT")` and `CurrencyDefinition` for cust
 Synthetic identifiers use `SYNTHETIC:`. Currency identity includes the identifier, denomination
 version and precision, and remains compatible across independent registry snapshots.
 
+`IsoCurrencies.All` contains current ISO entries with a defined minor-unit precision.
+Entries whose ISO precision is `N.A.` are exposed through `IsoCurrencies.Unsupported` and are not
+registered for monetary construction.
+
 ## Arithmetic
 
 ```csharp

@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PackageId>MoneyExact</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Sameer Anand</Authors>
     <Description>Exact, deterministic monetary representation and computation for .NET.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -16,6 +16,10 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Currencies\Data\list-one.xml"
+                      LogicalName="MoneyExact.Currencies.Data.list-one.xml" />
   </ItemGroup>
 
 </Project>
