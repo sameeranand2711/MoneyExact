@@ -28,6 +28,12 @@ public class MoneyExactDependencyInjectionTests
         Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IMoneyAllocator));
         Assert.Single(services, descriptor => descriptor.ServiceType == typeof(IMoneyConverter));
         Assert.Single(services, descriptor => descriptor.ServiceType == typeof(MoneyJsonConverter));
+        Assert.All(services.Where(descriptor =>
+                descriptor.ServiceType == typeof(CurrencyRegistry) ||
+                descriptor.ServiceType == typeof(IMoneyAllocator) ||
+                descriptor.ServiceType == typeof(IMoneyConverter) ||
+                descriptor.ServiceType == typeof(MoneyJsonConverter)),
+            descriptor => Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime));
 
         using var provider = services.BuildServiceProvider();
         var registry = provider.GetRequiredService<CurrencyRegistry>();
@@ -73,6 +79,8 @@ public class MoneyExactDependencyInjectionTests
         var firstRegistry = CurrencyRegistry.Create(new CurrencyDefinition(firstId, "FIRST", "First", 2));
         var secondRegistry = CurrencyRegistry.Create(new CurrencyDefinition(secondId, "SECOND", "Second", 2));
         conflict.AddMoneyExact(options => options.UseRegistry(firstRegistry));
+        using (var provider = conflict.BuildServiceProvider())
+            Assert.Same(firstRegistry, provider.GetRequiredService<CurrencyRegistry>());
 
         Assert.Throws<InvalidOperationException>(
             () => conflict.AddMoneyExact(options => options.UseRegistry(secondRegistry)));
