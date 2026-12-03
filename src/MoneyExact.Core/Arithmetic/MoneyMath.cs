@@ -125,6 +125,7 @@ public static class MoneyMath
         while (enumerator.MoveNext())
         {
             var value = enumerator.Current;
+            value.EnsureValid();
             if (!value.Currency.Identity.Equals(best.Currency.Identity))
                 throw new CurrencyMismatchException(best.Currency.Identity, value.Currency.Identity);
             if (value.MinorUnits < best.MinorUnits) best = value;
@@ -142,6 +143,7 @@ public static class MoneyMath
         while (enumerator.MoveNext())
         {
             var value = enumerator.Current;
+            value.EnsureValid();
             if (!value.Currency.Identity.Equals(best.Currency.Identity))
                 throw new CurrencyMismatchException(best.Currency.Identity, value.Currency.Identity);
             if (value.MinorUnits > best.MinorUnits) best = value;

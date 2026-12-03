@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+
 namespace MoneyExact;
 
 public readonly record struct CurrencyId
@@ -85,9 +87,10 @@ public sealed class CurrencyDefinition
             throw new ArgumentException("ISO currencies require an ISO numeric code; non-ISO currencies must not provide one.");
         if (id.Kind == CurrencyKind.Iso && id.Value != "ISO:" + code.ToUpperInvariant())
             throw new ArgumentException("ISO identifier and alphabetic code must agree.");
-        _metadata = metadata is null
-            ? new Dictionary<string, string>(StringComparer.Ordinal)
-            : new Dictionary<string, string>(metadata, StringComparer.Ordinal);
+        _metadata = new ReadOnlyDictionary<string, string>(
+            metadata is null
+                ? new Dictionary<string, string>(StringComparer.Ordinal)
+                : new Dictionary<string, string>(metadata, StringComparer.Ordinal));
         Id = id;
         Code = code.ToUpperInvariant();
         Name = name;

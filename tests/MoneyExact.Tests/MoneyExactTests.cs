@@ -17,6 +17,10 @@ public class MoneyExactTests
         Assert.Throws<InvalidOperationException>(() => default(Money).ToMajorUnitString());
         Assert.Equal(Int128.MaxValue, Money.FromMinorUnits(Int128.MaxValue, usd).MinorUnits);
         Assert.Throws<OverflowException>(() => Money.FromMinorUnits(Int128.MaxValue, usd).ToDecimal());
+        Assert.Equal(123.45m, Money.FromMinorUnits(12345, usd).ToDecimal());
+
+        var unrepresentable = Money.ParseMajor("39614081257132168796771975167.50", usd);
+        Assert.Throws<OverflowException>(() => unrepresentable.ToDecimal());
     }
 
     [Fact]
@@ -38,6 +42,25 @@ public class MoneyExactTests
         Assert.Equal(a, b);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new CurrencyDefinition(customId, "POINT", "Example Point", 19));
+
+        var conflict = new CurrencyDefinition(customId, "POINT", "Different Display Name", 8);
+        Assert.Throws<ArgumentException>(() =>
+            CurrencyRegistry.Create((IEnumerable<CurrencyDefinition>)new[] { custom, conflict }));
+
+        var version1 = new CurrencyDefinition(customId, "POINT", "Point v1", 2, denominationVersion: 1);
+        var version2 = new CurrencyDefinition(customId, "POINT", "Point v2", 3, denominationVersion: 2);
+        var versions = new[] { version1, version2 };
+        Assert.Throws<ArgumentException>(() =>
+            CurrencyRegistry.Create((IEnumerable<CurrencyDefinition>)versions));
+
+        var defaults = new Dictionary<CurrencyId, int> { [customId] = 2 };
+        var versionedRegistry = CurrencyRegistry.Create(
+            (IEnumerable<CurrencyDefinition>)versions, defaults);
+        var reversedRegistry = CurrencyRegistry.Create(
+            (IEnumerable<CurrencyDefinition>)versions.Reverse(), defaults);
+        Assert.Equal(2, versionedRegistry.Resolve(customId).Identity.DenominationVersion);
+        Assert.Equal(versionedRegistry.Resolve(customId).Identity, reversedRegistry.Resolve(customId).Identity);
+        Assert.Equal(3, versionedRegistry.Resolve(customId, 2).Definition.Precision);
     }
 
     [Fact]
@@ -55,6 +78,10 @@ public class MoneyExactTests
         Assert.Equal(Money.FromMinorUnits(100, usd), MoneyMath.Max(a, b));
         Assert.Equal(70, MoneyMath.Sum(new[] { a, b }).MinorUnits);
         Assert.Equal(0, MoneyMath.Sum(Array.Empty<Money>(), usd).MinorUnits);
+
+        var valuesWithInvalidTail = new[] { a, default(Money) };
+        Assert.Throws<InvalidOperationException>(() => MoneyMath.Min(valuesWithInvalidTail));
+        Assert.Throws<InvalidOperationException>(() => MoneyMath.Max(valuesWithInvalidTail));
     }
 
     [Fact]
@@ -157,6 +184,15 @@ public class MoneyExactTests
         Assert.Equal(money, roundTrip);
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Money>(
             "{\"currency\":\"ISO:INR\",\"currency\":\"ISO:INR\",\"denominationVersion\":1,\"precision\":2,\"minorUnits\":\"1\"}", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Money>(
+            "{\"currency\":\"\",\"denominationVersion\":1,\"precision\":2,\"minorUnits\":\"1\"}", options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Money>(
+            "{\"currency\":\"ISO:INR\",\"denominationVersion\":1,\"precision\":2,\"minorUnits\":\"\"}", options));
+
+        Assert.False(MoneyParser.TryParseMinorUnits("", inr, out _));
+        Assert.False(MoneyParser.TryParseMinorUnits("-001", inr, out _));
+        Assert.Throws<FormatException>(() => MoneyParser.ParseMinorUnits("-001", inr));
+        Assert.Throws<FormatException>(() => MoneyParser.ParseMinorUnits("", inr));
     }
 
     [Theory]
@@ -169,5 +205,27 @@ public class MoneyExactTests
         var money = Money.ParseMajor(text, inr);
         Assert.Equal(Int128.Parse(expected), money.MinorUnits);
         Assert.Contains("INR", money.ToString());
+    }
+
+    [Fact]
+    public void Metadata_IsDefensivelyCopiedAndCannotBeMutatedThroughReadOnlyApi()
+    {
+        var metadata = new Dictionary<string, string> { ["origin"] = "original" };
+        var id = CurrencyId.Parse("CUSTOM:IMMUTABLE:DATA");
+        var definition = new CurrencyDefinition(id, "DATA", "Immutable Data", 2, metadata: metadata);
+        metadata["origin"] = "changed";
+        Assert.Equal("original", definition.Metadata["origin"]);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<string, string>)definition.Metadata)["origin"] = "mutated");
+
+        var registry = CurrencyRegistry.Create(definition);
+        var usd = registry.Resolve("USD");
+        var custom = registry.Resolve(id);
+        var rateMetadata = new Dictionary<string, string> { ["provider"] = "original" };
+        var rate = ExchangeRate.FromDecimal(2m, usd, custom, metadata: rateMetadata);
+        rateMetadata["provider"] = "changed";
+        Assert.Equal("original", rate.Metadata["provider"]);
+        Assert.Throws<NotSupportedException>(() =>
+            ((IDictionary<string, string>)rate.Metadata)["provider"] = "mutated");
     }
 }
