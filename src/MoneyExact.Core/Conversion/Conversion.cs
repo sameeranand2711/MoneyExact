@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Collections.ObjectModel;
 
 namespace MoneyExact;
 
@@ -29,9 +30,10 @@ public sealed class ExchangeRate
         Target = target;
         Identifier = identifier;
         Timestamp = timestamp;
-        _metadata = metadata is null
-            ? new Dictionary<string, string>(StringComparer.Ordinal)
-            : new Dictionary<string, string>(metadata, StringComparer.Ordinal);
+        _metadata = new ReadOnlyDictionary<string, string>(
+            metadata is null
+                ? new Dictionary<string, string>(StringComparer.Ordinal)
+                : new Dictionary<string, string>(metadata, StringComparer.Ordinal));
     }
 
     public static ExchangeRate FromDecimal(decimal rate, Currency source, Currency target,

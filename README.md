@@ -15,11 +15,11 @@ All packages are versioned together. Choose only the components you need:
 | `MoneyExact` | Aggregate package with all three components and compatibility type forwarders. |
 
 ```xml
-<PackageReference Include="MoneyExact" Version="0.2.0" />
+<PackageReference Include="MoneyExact" Version="0.3.0" />
 ```
 
 For applications that do not use dependency injection or JSON, reference only
-`MoneyExact.Core` (`Version="0.2.0"`). All runtime projects target `net10.0`.
+`MoneyExact.Core` (`Version="0.3.0"`). All runtime projects target `net10.0`.
 
 ## Money and currencies
 

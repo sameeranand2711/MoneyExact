@@ -8,13 +8,18 @@ public static class MoneyParser
     public static Money ParseMinorUnits(string text, Currency currency)
     {
         ArgumentNullException.ThrowIfNull(currency);
-        ArgumentException.ThrowIfNullOrEmpty(text);
-        if (text != text.Trim()) throw new FormatException("Minor-unit text cannot contain whitespace.");
-        if (text.Length > 1 && text[0] == '+') throw new FormatException("Positive signs are not accepted in serialized minor-unit text.");
-        if (text.Length > 1 && text[0] == '0') throw new FormatException("Noncanonical minor-unit text contains leading zeros.");
-        if (text == "-0") throw new FormatException("Negative zero is not accepted.");
-        if (!text.All(c => c is >= '0' and <= '9' or '-' or '+' ) || text.IndexOfAny(new[] { '.', ' ', '\t', '\r', '\n' }) >= 0)
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length == 0) throw new FormatException("Minor-unit text cannot be empty.");
+
+        var firstDigit = text[0] == '-' ? 1 : 0;
+        if (firstDigit == text.Length ||
+            text.AsSpan(firstDigit).IndexOfAnyExceptInRange('0', '9') >= 0)
             throw new FormatException("Malformed minor-unit text.");
+        if (firstDigit == 1 && text == "-0")
+            throw new FormatException("Negative zero is not accepted.");
+        if (text[firstDigit] == '0' && text.Length - firstDigit > 1)
+            throw new FormatException("Noncanonical minor-unit text contains leading zeros.");
+
         if (!Int128.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var minor))
             throw new FormatException("Minor-unit text is outside the Int128 range.");
         return new Money(minor, currency);

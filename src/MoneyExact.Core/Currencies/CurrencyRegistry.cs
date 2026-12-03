@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-
 namespace MoneyExact;
 
 public sealed class CurrencyRegistry
@@ -15,30 +13,100 @@ public sealed class CurrencyRegistry
     }
 
     public static CurrencyRegistry Create(params CurrencyDefinition[] definitions)
-        => Create((IEnumerable<CurrencyDefinition>)IsoCurrencies.All.Concat(definitions));
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
+        return CreateCore(IsoCurrencies.All.Concat(definitions), null);
+    }
 
     public static CurrencyRegistry Create(IEnumerable<CurrencyDefinition> definitions)
     {
+        return CreateCore(definitions, null);
+    }
+
+    public static CurrencyRegistry Create(
+        IEnumerable<CurrencyDefinition> definitions,
+        IReadOnlyDictionary<CurrencyId, int> defaultDenominationVersions)
+    {
+        ArgumentNullException.ThrowIfNull(defaultDenominationVersions);
+        return CreateCore(definitions, defaultDenominationVersions);
+    }
+
+    private static CurrencyRegistry CreateCore(
+        IEnumerable<CurrencyDefinition> definitions,
+        IReadOnlyDictionary<CurrencyId, int>? defaultDenominationVersions)
+    {
+        ArgumentNullException.ThrowIfNull(definitions);
         var defaults = new Dictionary<string, CurrencyDefinition>(StringComparer.Ordinal);
         var exactComposite = new Dictionary<string, CurrencyDefinition>(StringComparer.Ordinal);
+        var byIdentifier = new Dictionary<CurrencyId, List<CurrencyDefinition>>();
         foreach (var definition in definitions)
         {
+            ArgumentNullException.ThrowIfNull(definition);
             var key = ExactKey(definition.Id, definition.DenominationVersion);
-            if (exactComposite.TryGetValue(key, out var existing) &&
-                existing.Precision != definition.Precision)
-                throw new ArgumentException("Conflicting precision for the same identifier and denomination version.");
-            exactComposite[key] = definition;
-            var defaultKey = definition.Id.Value;
-            if (defaults.TryGetValue(defaultKey, out var current))
+            if (exactComposite.TryGetValue(key, out var existing))
             {
-                if (current.Precision == definition.Precision &&
-                    current.DenominationVersion != definition.DenominationVersion)
-                    throw new ArgumentException($"Currency {defaultKey} has ambiguous default denomination versions.");
+                if (!SameDefinition(existing, definition))
+                    throw new ArgumentException(
+                        $"Conflicting currency definitions for '{definition.Id}' denomination version {definition.DenominationVersion}.",
+                        nameof(definitions));
+                continue;
             }
-            else defaults[defaultKey] = definition;
+
+            exactComposite[key] = definition;
+            if (!byIdentifier.TryGetValue(definition.Id, out var versions))
+                byIdentifier.Add(definition.Id, versions = new List<CurrencyDefinition>());
+            versions.Add(definition);
         }
+
+        foreach (var (id, versions) in byIdentifier)
+        {
+            CurrencyDefinition selected;
+            if (defaultDenominationVersions is not null &&
+                defaultDenominationVersions.TryGetValue(id, out var requestedVersion))
+            {
+                selected = versions.FirstOrDefault(definition => definition.DenominationVersion == requestedVersion)
+                    ?? throw new ArgumentException(
+                        $"Default denomination version {requestedVersion} is not registered for '{id}'.",
+                        nameof(defaultDenominationVersions));
+            }
+            else if (versions.Count == 1)
+            {
+                selected = versions[0];
+            }
+            else
+            {
+                throw new ArgumentException(
+                    $"Currency '{id}' has multiple denomination versions; specify an explicit default version.",
+                    nameof(defaultDenominationVersions));
+            }
+
+            defaults.Add(id.Value, selected);
+        }
+
+        if (defaultDenominationVersions is not null)
+        {
+            foreach (var id in defaultDenominationVersions.Keys)
+            {
+                if (!byIdentifier.ContainsKey(id))
+                    throw new ArgumentException($"Default currency '{id}' has no registered definitions.",
+                        nameof(defaultDenominationVersions));
+            }
+        }
+
         return new CurrencyRegistry(exactComposite, defaults);
     }
+
+    private static bool SameDefinition(CurrencyDefinition left, CurrencyDefinition right) =>
+        left.Id == right.Id &&
+        left.Code == right.Code &&
+        left.IsoNumericCode == right.IsoNumericCode &&
+        left.Name == right.Name &&
+        left.Symbol == right.Symbol &&
+        left.Precision == right.Precision &&
+        left.DenominationVersion == right.DenominationVersion &&
+        left.Metadata.Count == right.Metadata.Count &&
+        left.Metadata.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .SequenceEqual(right.Metadata.OrderBy(pair => pair.Key, StringComparer.Ordinal));
 
     public Currency Resolve(CurrencyId id)
     {
@@ -63,5 +131,4 @@ public sealed class CurrencyRegistry
     }
 
     private static string ExactKey(CurrencyId id, int version) => id.Value + "|" + version.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
 }

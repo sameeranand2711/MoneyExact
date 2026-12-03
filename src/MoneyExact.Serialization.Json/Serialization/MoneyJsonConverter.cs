@@ -39,7 +39,7 @@ public sealed class MoneyJsonConverter : JsonConverter<Money>
                     throw new JsonException("A mandatory monetary JSON property is null.");
                 Currency resolved;
                 try { resolved = _registry.Resolve(CurrencyId.Parse(currency), denomination.Value); }
-                catch (Exception ex) when (ex is FormatException or KeyNotFoundException)
+                catch (Exception ex) when (ex is ArgumentException or FormatException or KeyNotFoundException)
                 { throw new JsonException("Unknown or incompatible currency identity.", ex); }
                 if (resolved.Identity.Precision != precision.Value)
                     throw new JsonException("Serialized precision does not match the registered currency definition.");

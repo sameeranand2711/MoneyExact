@@ -73,33 +73,27 @@ public readonly struct Money : IEquatable<Money>, IComparable<Money>, IFormattab
     public decimal ToDecimal()
     {
         EnsureValid();
-        var major = new ExactRational((BigInteger)MinorUnits, BigInteger.Pow(10, Currency.Definition.Precision));
-        if (major.Denominator == BigInteger.One)
-        {
-            if (major.Numerator > (BigInteger)decimal.MaxValue || major.Numerator < (BigInteger)decimal.MinValue)
-                throw new OverflowException("The exact major-unit value is outside decimal range.");
-            return (decimal)major.Numerator;
-        }
-        if (major.Numerator > (BigInteger)decimal.MaxValue || major.Numerator < (BigInteger)decimal.MinValue)
-            throw new OverflowException("The exact major-unit value is outside decimal range.");
-        var numerator = major.Numerator;
-        var denominator = major.Denominator;
+        var coefficient = BigInteger.Abs((BigInteger)MinorUnits);
         var scale = Currency.Definition.Precision;
-        // Convert exactly only if decimal's 28/29 digit coefficient and scale can represent the value.
-        var coefficient = numerator;
-        while (coefficient != 0 && (coefficient.ToString(CultureInfo.InvariantCulture).TrimStart('-').Length > 29))
+        while (scale > 0 && coefficient % 10 == 0)
         {
+            coefficient /= 10;
+            scale--;
+        }
+
+        var maximumCoefficient = (BigInteger.One << 96) - BigInteger.One;
+        if (coefficient > maximumCoefficient)
             throw new OverflowException("The exact major-unit value is outside decimal range.");
-        }
-        try
-        {
-            var sign = numerator.Sign < 0 ? -1 : 1;
-            var abs = BigInteger.Abs(numerator);
-            var decimalCoefficient = (decimal)abs;
-            if (sign < 0) decimalCoefficient = -decimalCoefficient;
-            return decimalCoefficient / (decimal)denominator;
-        }
-        catch (OverflowException) { throw; }
+
+        var low = (uint)(coefficient & uint.MaxValue);
+        var middle = (uint)((coefficient >> 32) & uint.MaxValue);
+        var high = (uint)((coefficient >> 64) & uint.MaxValue);
+        return new decimal(
+            unchecked((int)low),
+            unchecked((int)middle),
+            unchecked((int)high),
+            MinorUnits < 0,
+            (byte)scale);
     }
 
     internal static string FormatExactMajor(Int128 minorUnits, int precision)
