@@ -4,6 +4,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>preview</LangVersion>
-    <Version>0.3.0</Version>
+    <Version>1.0.0-rc.1</Version>
   </PropertyGroup>
 </Project>
